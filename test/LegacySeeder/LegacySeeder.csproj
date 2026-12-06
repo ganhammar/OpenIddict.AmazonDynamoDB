@@ -15,8 +15,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="AWSSDK.DynamoDBv2" Version="4.1.0.4" />
     <PackageReference Include="Community.OpenIddict.AmazonDynamoDB" Version="4.0.0" />
-    <PackageReference Include="Microsoft.Extensions.Logging" Version="10.0.14" />
+    <PackageReference Include="Microsoft.Extensions.Logging" Version="10.0.15" />
+    <PackageReference Include="OpenIddict.Abstractions" Version="7.10.1" />
+    <PackageReference Include="OpenIddict.Core" Version="7.10.1" />
   </ItemGroup>
 
 </Project>

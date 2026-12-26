@@ -2426,9 +2426,63 @@ public class OpenIddictDynamoDbTokenStoreTests(DatabaseFixture fixture)
     var tokens = tokenStore.FindByAuthorizationIdAsync(authorizationId, CancellationToken.None);
     await foreach (var token in tokens)
     {
-      Assert.Equal(Statuses.Inactive, token.Status);
+      Assert.Equal(Statuses.Revoked, token.Status);
       Assert.NotNull(token.TTL);
     }
+  }
+
+  [Theory]
+  [InlineData("authorization")]
+  [InlineData("application")]
+  [InlineData("subject")]
+  [InlineData("filters")]
+  public async Task Should_KeepTokenUntilItExpires_When_Revoking(string revokeBy)
+  {
+    // Arrange
+    var tokenStore = await CreateTokenStore();
+    var token = new OpenIddictDynamoDbToken
+    {
+      ApplicationId = Guid.NewGuid().ToString(),
+      AuthorizationId = Guid.NewGuid().ToString(),
+      Subject = Guid.NewGuid().ToString(),
+      Status = Statuses.Valid,
+      ExpirationDate = DateTime.UtcNow.AddDays(14),
+    };
+    await tokenStore.CreateAsync(token, CancellationToken.None);
+
+    // Act
+    var revoked = revokeBy switch
+    {
+      "authorization" => await tokenStore.RevokeByAuthorizationIdAsync(token.AuthorizationId, CancellationToken.None),
+      "application" => await tokenStore.RevokeByApplicationIdAsync(token.ApplicationId, CancellationToken.None),
+      "subject" => await tokenStore.RevokeBySubjectAsync(token.Subject, CancellationToken.None),
+      _ => await tokenStore.RevokeAsync(token.Subject, token.ApplicationId, null, null, CancellationToken.None),
+    };
+
+    // Assert
+    Assert.Equal(1, revoked);
+    var stored = await tokenStore.FindByIdAsync(token.Id, CancellationToken.None);
+    Assert.Equal(Statuses.Revoked, stored!.Status);
+    Assert.True(Math.Abs((stored.TTL!.Value.ToUniversalTime() - token.ExpirationDate!.Value).TotalSeconds) <= 1);
+  }
+
+  [Theory]
+  [InlineData(Statuses.Redeemed)]
+  [InlineData(Statuses.Revoked)]
+  public async Task Should_KeepTokenUntilItExpires_When_UpdatingStatus(string status)
+  {
+    // Arrange
+    var tokenStore = await CreateTokenStore();
+    var token = await CreateToken(tokenStore, Guid.NewGuid().ToString(), DateTime.UtcNow.AddDays(14));
+
+    // Act
+    token.Status = status;
+    await tokenStore.UpdateAsync(token, CancellationToken.None);
+
+    // Assert
+    var stored = await tokenStore.FindByIdAsync(token.Id, CancellationToken.None);
+    Assert.Equal(status, stored!.Status);
+    Assert.True(Math.Abs((stored.TTL!.Value.ToUniversalTime() - token.ExpirationDate!.Value).TotalSeconds) <= 1);
   }
 
   [Fact]

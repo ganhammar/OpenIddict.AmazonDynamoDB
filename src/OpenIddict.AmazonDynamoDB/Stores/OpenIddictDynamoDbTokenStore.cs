@@ -104,6 +104,10 @@ public class OpenIddictDynamoDbTokenStore<TToken> : IOpenIddictTokenStore<TToken
     ? new MemberItem(new OpenIddictDynamoDbAuthorization { Id = authorizationId }.PartitionKey, Lookups.TokenMember(token.Id), token.Id, token.TTL)
     : default;
 
+  // Redeemed and revoked tokens are kept until they expire, since OpenIddict detects that a token is
+  // reused by finding its entry. Tokens without an expiration date would otherwise never be removed
+  private static DateTime UsedTokenTimeToLive(TToken token) => token.ExpirationDate ?? DateTime.UtcNow.AddMinutes(5);
+
   // The lookup and listing items of a token, as they are stored now
   private static IEnumerable<IDynamoDbItem> LookupsOf(TToken token)
   {
@@ -615,14 +619,9 @@ public class OpenIddictDynamoDbTokenStore<TToken> : IOpenIddictTokenStore<TToken
     var ttl = token.TTL;
     token.ConcurrencyToken = Guid.NewGuid().ToString();
 
-    if (new[] { Statuses.Inactive, Statuses.Valid }.Contains(token.Status) == false)
-    {
-      token.TTL = DateTime.UtcNow.AddMinutes(5);
-    }
-    else
-    {
-      token.TTL = token.ExpirationDate;
-    }
+    token.TTL = new[] { Statuses.Inactive, Statuses.Valid }.Contains(token.Status)
+      ? token.ExpirationDate
+      : UsedTokenTimeToLive(token);
 
     // The token is written only when it still has the concurrency token it was loaded with, which
     // is also what makes sure that authorization codes and refresh tokens are redeemed once. Its
@@ -740,8 +739,8 @@ public class OpenIddictDynamoDbTokenStore<TToken> : IOpenIddictTokenStore<TToken
 
     await foreach (var token in FindByAuthorizationIdAsync(identifier, cancellationToken))
     {
-      token.Status = Statuses.Inactive;
-      token.TTL = DateTime.UtcNow.AddMinutes(5);
+      token.Status = Statuses.Revoked;
+      token.TTL = UsedTokenTimeToLive(token);
       requests.AddRange(LookupsOf(token).Append(token).Select(DynamoDbItems.Put));
     }
 
@@ -777,7 +776,7 @@ public class OpenIddictDynamoDbTokenStore<TToken> : IOpenIddictTokenStore<TToken
     await foreach (var token in tokens)
     {
       token.Status = Statuses.Revoked;
-      token.TTL = DateTime.UtcNow.AddMinutes(5);
+      token.TTL = UsedTokenTimeToLive(token);
 
       requests.AddRange(LookupsOf(token).Append(token).Select(DynamoDbItems.Put));
       revoked++;

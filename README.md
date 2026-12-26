@@ -99,7 +99,7 @@ Updates to applications, authorizations, scopes and tokens only succeed if the i
 
 ## Lifetime
 
-Tokens and authorizations are removed by DynamoDB's time to live. Tokens are kept until they expire, and until five minutes after they have been redeemed or revoked. Ad-hoc authorizations are kept until the last of their tokens expires, and permanent authorizations until they are revoked. DynamoDB usually removes expired items within a few days.
+Tokens and authorizations are removed by DynamoDB's time to live. Tokens are kept until they expire, also after they have been redeemed or revoked, so that reuse of a token can be detected for as long as it could have been used. Tokens without an expiration date are kept until five minutes after they have been redeemed or revoked. Ad-hoc authorizations are kept until the last of their tokens expires, and permanent authorizations until they are revoked. DynamoDB usually removes expired items within a few days.
 
 
 ## Tests

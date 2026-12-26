@@ -209,13 +209,13 @@ public class LookupTests(DatabaseFixture fixture)
     Assert.Equal(Truncate(expires), listing.TTL);
     Assert.Equal(token.Id, Assert.Single(await TestUtils.ToListAsync(store.FindByAuthorizationIdAsync(authorizationId, CancellationToken.None))).Id);
 
-    // Revoking shortens the time to live of the token and its lookups alike
+    // Revoking keeps the token and its lookups until the token expires
     var loaded = (await store.FindByIdAsync(token.Id, CancellationToken.None))!;
     loaded.Status = Statuses.Revoked;
     await store.UpdateAsync(loaded, CancellationToken.None);
     lookup = await DynamoDbItems.GetAsync<LookupItem>(fixture.Client, DatabaseFixture.TableName, Lookups.ReferenceId(referenceId), Lookups.SortKey, CancellationToken.None, consistentRead: true);
-    Assert.Equal(Truncate(loaded.TTL!.Value), lookup!.TTL);
-    Assert.True(lookup.TTL < expires);
+    Assert.Equal(Truncate(expires), Truncate(loaded.TTL!.Value));
+    Assert.Equal(Truncate(expires), lookup!.TTL);
 
     // Deleting removes them
     await store.DeleteAsync(loaded, CancellationToken.None);

@@ -18,6 +18,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- OpenIddict depends on a version with a known vulnerability, GHSA-jhxf-6qff-p2jg -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageReference Include="Microsoft.Extensions.Logging.Console" Version="10.0.14" />
     <ProjectReference Include="..\..\src\OpenIddict.AmazonDynamoDB\OpenIddict.AmazonDynamoDB.csproj" />
   </ItemGroup>

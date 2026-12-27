@@ -15,7 +15,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Community.OpenIddict.AmazonDynamoDB" Version="4.0.1" />
+    <PackageReference Include="Community.OpenIddict.AmazonDynamoDB" Version="4.0.2" />
     <PackageReference Include="Microsoft.Extensions.Logging" Version="10.0.16" />
   </ItemGroup>
 

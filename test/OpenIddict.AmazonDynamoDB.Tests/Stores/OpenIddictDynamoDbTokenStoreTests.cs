@@ -2485,6 +2485,42 @@ public class OpenIddictDynamoDbTokenStoreTests(DatabaseFixture fixture)
     Assert.True(Math.Abs((stored.TTL!.Value.ToUniversalTime() - token.ExpirationDate!.Value).TotalSeconds) <= 1);
   }
 
+  [Theory]
+  [InlineData("authorization")]
+  [InlineData("application")]
+  [InlineData("subject")]
+  [InlineData("filters")]
+  public async Task Should_ThrowException_When_UpdatingTokenLoadedBeforeItWasRevoked(string revokeBy)
+  {
+    // Arrange
+    var tokenStore = await CreateTokenStore();
+    var token = new OpenIddictDynamoDbToken
+    {
+      Subject = Guid.NewGuid().ToString(),
+      ApplicationId = Guid.NewGuid().ToString(),
+      AuthorizationId = Guid.NewGuid().ToString(),
+      Status = Statuses.Valid,
+    };
+    await tokenStore.CreateAsync(token, CancellationToken.None);
+    var loaded = await tokenStore.FindByIdAsync(token.Id, CancellationToken.None);
+
+    // Act
+    var revoked = revokeBy switch
+    {
+      "authorization" => await tokenStore.RevokeByAuthorizationIdAsync(token.AuthorizationId, CancellationToken.None),
+      "application" => await tokenStore.RevokeByApplicationIdAsync(token.ApplicationId, CancellationToken.None),
+      "subject" => await tokenStore.RevokeBySubjectAsync(token.Subject, CancellationToken.None),
+      _ => await tokenStore.RevokeAsync(token.Subject, token.ApplicationId, null, null, CancellationToken.None),
+    };
+
+    // Assert
+    Assert.Equal(1, revoked);
+    await Assert.ThrowsAsync<OpenIddictExceptions.ConcurrencyException>(async () =>
+      await tokenStore.UpdateAsync(loaded!, CancellationToken.None));
+    var stored = await tokenStore.FindByIdAsync(token.Id, CancellationToken.None);
+    Assert.Equal(Statuses.Revoked, stored!.Status);
+  }
+
   [Fact]
   public async Task Should_RevokeAllMatches_When_Revoking()
   {

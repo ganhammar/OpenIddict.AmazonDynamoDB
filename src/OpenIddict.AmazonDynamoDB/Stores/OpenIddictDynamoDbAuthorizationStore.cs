@@ -516,6 +516,7 @@ public class OpenIddictDynamoDbAuthorizationStore<TAuthorization> : IOpenIddictA
     await foreach (var authorization in authorizations)
     {
       authorization.Status = Statuses.Revoked;
+      authorization.ConcurrencyToken = Guid.NewGuid().ToString();
       authorization.TTL = DateTime.UtcNow.AddMinutes(5);
 
       requests.Add(DynamoDbItems.Put(authorization));

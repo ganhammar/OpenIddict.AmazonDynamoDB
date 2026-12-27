@@ -740,6 +740,7 @@ public class OpenIddictDynamoDbTokenStore<TToken> : IOpenIddictTokenStore<TToken
     await foreach (var token in FindByAuthorizationIdAsync(identifier, cancellationToken))
     {
       token.Status = Statuses.Revoked;
+      token.ConcurrencyToken = Guid.NewGuid().ToString();
       token.TTL = UsedTokenTimeToLive(token);
       requests.AddRange(LookupsOf(token).Append(token).Select(DynamoDbItems.Put));
     }
@@ -776,6 +777,7 @@ public class OpenIddictDynamoDbTokenStore<TToken> : IOpenIddictTokenStore<TToken
     await foreach (var token in tokens)
     {
       token.Status = Statuses.Revoked;
+      token.ConcurrencyToken = Guid.NewGuid().ToString();
       token.TTL = UsedTokenTimeToLive(token);
 
       requests.AddRange(LookupsOf(token).Append(token).Select(DynamoDbItems.Put));
